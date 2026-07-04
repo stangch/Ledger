@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>รายรับรายจ่าย — บันทึกรายการ</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0f1117; --surface: #181c27; --surface2: #1e2335;
+    --border: #2a3050; --accent: #4f8aff; --accent2: #38e2b0;
+    --danger: #ff5f72; --warn: #f5a623; --text: #e8ecf4; --muted: #6b7a99;
+    --income: #38e2b0; --expense: #ff5f72;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans Thai', sans-serif; min-height: 100vh; padding: 28px 16px 80px; }
+  .container { max-width: 820px; margin: 0 auto; }
+
+  /* Header */
+  .header { margin-bottom: 24px; }
+  .header-tag { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em; color: var(--accent); text-transform: uppercase; margin-bottom: 6px; }
+  .header h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .header h1 span { color: var(--accent2); }
+  .header p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  /* Tab nav */
+  .tab-nav { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 20px; }
+  .tab-btn { flex: 1; padding: 9px 8px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-family: 'IBM Plex Sans Thai', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .tab-btn.active { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Card */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 14px; }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+  /* Form */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .form-grid .third { grid-column: span 1; }
+  label { display: block; font-size: 11px; font-weight: 500; color: var(--muted); margin-bottom: 5px; letter-spacing: 0.04em; text-transform: uppercase; }
+  input, select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'IBM Plex Sans Thai', sans-serif; font-size: 14px; padding: 9px 12px; transition: border-color 0.15s; outline: none; appearance: none; }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,138,255,0.10); }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7a99' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer; }
+
+  /* Amount */
+  .amount-wrap { position: relative; }
+  .amount-wrap input { padding-left: 34px; font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 500; }
+  .amount-wrap .currency { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--muted); pointer-events: none; }
+  .amount-wrap input.income { color: var(--income); border-color: rgba(56,226,176,0.3); }
+  .amount-wrap input.expense { color: var(--expense); border-color: rgba(255,95,114,0.3); }
+
+  /* Type toggle */
+  .type-toggle { display: flex; gap: 8px; margin-bottom: 18px; }
+  .type-btn { flex:1; padding:9px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface2); color:var(--muted); font-size:13px; font-family:'IBM Plex Sans Thai',sans-serif; cursor:pointer; transition:all 0.15s; font-weight:500; }
+  .type-btn.active-expense { background:rgba(255,95,114,0.12); border-color:var(--expense); color:var(--expense); }
+  .type-btn.active-income  { background:rgba(56,226,176,0.12);  border-color:var(--income);  color:var(--income); }
+  .type-btn.active-transfer{ background:rgba(79,138,255,0.12);  border-color:var(--accent);  color:var(--accent); }
+
+  /* Chips */
+  .account-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { padding:5px 13px; border-radius:20px; border:1px solid var(--border); background:var(--surface2); color:var(--muted); font-size:12px; cursor:pointer; transition:all 0.15s; user-select:none; }
+  .chip.selected { background:rgba(79,138,255,0.15); border-color:var(--accent); color:var(--accent); }
+
+  /* Buttons */
+  .btn-add { width:100%; padding:13px; border-radius:10px; border:none; background:var(--accent); color:white; font-family:'IBM Plex Sans Thai',sans-serif; font-size:14px; font-weight:600; cursor:pointer; transition:all 0.15s; margin-top:18px; }
+  .btn-add:hover { background:#6b9fff; transform:translateY(-1px); }
+  .btn-add:active { transform:translateY(0); }
+  .btn-add:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+  .btn-submit { width:100%; padding:13px; border-radius:10px; border:1px solid var(--accent2); background:rgba(56,226,176,0.08); color:var(--accent2); font-family:'IBM Plex Sans Thai',sans-serif; font-size:14px; font-weight:600; cursor:pointer; transition:all 0.15s; display:flex; align-items:center; justify-content:center; gap:8px; margin-top:10px; }
+  .btn-submit:hover { background:rgba(56,226,176,0.15); }
+  .btn-submit:disabled { opacity:0.4; cursor:not-allowed; }
+
+  .btn-sm { padding:5px 12px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); color:var(--muted); font-family:'IBM Plex Sans Thai',sans-serif; font-size:12px; cursor:pointer; transition:all 0.15s; }
+  .btn-sm:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-sm.danger:hover { border-color:var(--danger); color:var(--danger); }
+
+  /* Queue */
+  .queue-badge { display:inline-flex; align-items:center; gap:6px; background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:4px 12px; font-size:12px; color:var(--muted); margin-bottom:16px; }
+  .queue-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--accent2); }
+  .queue-title { font-size:11px; font-weight:500; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:10px; }
+  .queue-item { display:flex; align-items:center; gap:10px; padding:12px 14px; background:var(--surface); border:1px solid var(--border); border-radius:10px; margin-bottom:7px; animation:slideIn 0.2s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+  .queue-icon { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+  .queue-icon.expense{background:rgba(255,95,114,0.12)} .queue-icon.income{background:rgba(56,226,176,0.12)} .queue-icon.transfer{background:rgba(79,138,255,0.12)} .queue-icon.stock{background:rgba(245,166,35,0.12)}
+  .queue-info { flex:1; min-width:0; }
+  .queue-name { font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .queue-meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .queue-amount { font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:500; flex-shrink:0; }
+  .queue-amount.expense{color:var(--expense)} .queue-amount.income{color:var(--income)} .queue-amount.transfer{color:var(--accent)} .queue-amount.stock{color:var(--warn)}
+  .queue-del { background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; padding:4px; border-radius:4px; transition:color 0.15s; flex-shrink:0; }
+  .queue-del:hover { color:var(--danger); }
+  .empty-queue { text-align:center; padding:24px; color:var(--muted); font-size:13px; border:1px dashed var(--border); border-radius:10px; }
+
+  /* ── PORTFOLIO ── */
+  /* Rate bar */
+  .rate-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:14px; }
+  .rate-item { display:flex; flex-direction:column; gap:2px; }
+  .rate-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; }
+  .rate-val { font-family:'IBM Plex Mono',monospace; font-size:16px; font-weight:500; }
+  .rate-sep { width:1px; height:32px; background:var(--border); }
+  .rate-live { display:flex; align-items:center; gap:6px; }
+  .live-dot { width:7px; height:7px; border-radius:50%; background:var(--income); animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .live-label { font-size:11px; color:var(--income); }
+  .rate-input-wrap { display:flex; align-items:center; gap:6px; }
+  .rate-input { width:70px; padding:5px 8px; font-size:14px; font-family:'IBM Plex Mono',monospace; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); outline:none; text-align:right; }
+  .rate-input:focus { border-color:var(--accent); }
+
+  /* Summary cards */
+  .port-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+  .port-stat { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .port-stat-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px; }
+  .port-stat-val { font-family:'IBM Plex Mono',monospace; font-size:15px; font-weight:500; }
+  .port-stat-sub { font-size:11px; color:var(--muted); margin-top:2px; font-family:'IBM Plex Mono',monospace; }
+  .green{color:var(--income)} .red{color:var(--expense)} .yellow{color:var(--warn)}
+
+  /* Stock table */
+  .table-wrap { overflow-x:auto; border-radius:14px; border:1px solid var(--border); margin-bottom:14px; }
+  .stock-table { width:100%; border-collapse:collapse; min-width:680px; }
+  .stock-table th { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; padding:10px 12px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; background:var(--surface); }
+  .stock-table th.right,.stock-table td.right { text-align:right; }
+  .stock-table th.center,.stock-table td.center { text-align:center; }
+  .stock-table td { padding:11px 12px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; background:var(--surface); }
+  .stock-table tr:last-child td { border-bottom:none; }
+  .stock-table tr:hover td { background:rgba(255,255,255,0.02); }
+
+  .ticker-badge { font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:500; background:var(--surface2); border:1px solid var(--border); border-radius:5px; padding:3px 7px; display:inline-block; }
+  .num-input { width:80px; padding:5px 8px; font-size:12px; font-family:'IBM Plex Mono',monospace; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); outline:none; text-align:right; }
+  .num-input:focus { border-color:var(--accent); }
+  .num-input.wide { width:96px; }
+
+  .pnl { font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:500; }
+  .pnl.pos{color:var(--income)} .pnl.neg{color:var(--expense)} .pnl.zero{color:var(--muted)}
+
+  .price-cell { display:flex; align-items:center; gap:6px; justify-content:flex-end; }
+  .price-live { font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:500; }
+  .price-status { font-size:10px; padding:2px 6px; border-radius:4px; white-space:nowrap; }
+  .price-status.ok  { background:rgba(56,226,176,0.12); color:var(--income); }
+  .price-status.err { background:rgba(255,95,114,0.12); color:var(--expense); }
+  .price-status.loading { background:rgba(79,138,255,0.12); color:var(--accent); }
+
+  /* Refresh btn */
+  .btn-refresh { display:flex; align-items:center; gap:6px; padding:7px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface2); color:var(--muted); font-family:'IBM Plex Sans Thai',sans-serif; font-size:13px; cursor:pointer; transition:all 0.15s; }
+  .btn-refresh:hover { border-color:var(--accent2); color:var(--accent2); }
+  .btn-refresh.spinning svg { animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Add stock form */
+  .add-stock-grid { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; align-items:end; }
+
+  /* Port queue */
+  .port-queue-wrap { margin-top:4px; }
+
+  /* Toast */
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:#1e2335; border:1px solid var(--border); border-radius:10px; padding:11px 18px; font-size:13px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 32px rgba(0,0,0,0.4); transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1); z-index:999; white-space:nowrap; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast.success{border-color:var(--income)} .toast.error{border-color:var(--danger)} .toast.info{border-color:var(--accent)}
+  .note { font-size:11px; color:var(--muted); margin-top:7px; line-height:1.5; text-align:center; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-tag">📒 Ledger · 2568</div>
+    <h1>บันทึก<span>รายการ</span></h1>
+    <p>บันทึกรายรับรายจ่าย และจัดการพอร์ตหุ้น</p>
+  </div>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('ledger',this)">💸 รายรับรายจ่าย</button>
+    <button class="tab-btn" onclick="switchTab('portfolio',this)">📈 พอร์ตหุ้น</button>
+    <button class="tab-btn" onclick="switchTab('transactions',this)">🧾 ประวัติซื้อ</button>
+    <button class="tab-btn" onclick="switchTab('transactions',this)">🧾 ประวัติซื้อหุ้น</button>
+  </div>
+
+  <!-- ══════════ LEDGER TAB ══════════ -->
+  <div class="tab-panel active" id="tab-ledger">
+    <div class="queue-badge"><span class="dot"></span><span id="queueCount">0 รายการรอส่ง</span></div>
+    <div class="card">
+      <div class="type-toggle">
+        <button class="type-btn active-expense" onclick="setMode('expense')">💸 รายจ่าย</button>
+        <button class="type-btn" onclick="setMode('income')">💰 รายรับ</button>
+        <button class="type-btn" onclick="setMode('transfer')">🔄 โอนเงิน</button>
+      </div>
+      <div class="form-grid">
+        <div><label>วันที่</label><input type="date" id="date"/></div>
+        <div>
+          <label>ประเภท</label>
+          <select id="category">
+            <option value="อาหาร">🍜 อาหาร</option><option value="ค่าเดินทาง">🚗 ค่าเดินทาง</option>
+            <option value="ซื้อของ">🛍️ ซื้อของ</option><option value="บันเทิง">🎮 บันเทิง</option>
+            <option value="ผ่อนรถ">🚘 ผ่อนรถ</option><option value="ลงทุน">📈 ลงทุน</option>
+            <option value="รายได้">💵 รายได้</option><option value="โอนเงิน">🔄 โอนเงิน</option>
+            <option value="ถอนเงิน">🏧 ถอนเงิน</option><option value="อื่นๆ">📌 อื่นๆ</option>
+          </select>
+        </div>
+        <div class="full"><label>รายการ</label><input type="text" id="description" placeholder="เช่น ข้าวมันไก่, เติมน้ำมัน..."/></div>
+        <div class="full">
+          <label>จำนวนเงิน (บาท)</label>
+          <div class="amount-wrap"><span class="currency">฿</span><input type="number" id="amount" class="expense" placeholder="0.00" step="0.01" min="0"/></div>
+        </div>
+        <div class="full">
+          <label>บัญชีที่ใช้</label>
+          <div class="account-chips" id="accountChips">
+            <div class="chip selected" onclick="selectAccount(this,'กรุงเทพ')">กรุงเทพ</div>
+            <div class="chip" onclick="selectAccount(this,'กสิกร')">กสิกร</div>
+            <div class="chip" onclick="selectAccount(this,'make')">make</div>
+            <div class="chip" onclick="selectAccount(this,'ไทยพาณิชย์')">ไทยพาณิชย์</div>
+            <div class="chip" onclick="selectAccount(this,'True wallet')">True wallet</div>
+            <div class="chip" onclick="selectAccount(this,'เงินสด')">เงินสด</div>
+            <div class="chip" onclick="selectAccount(this,'kept')">kept</div>
+          </div>
+        </div>
+        <div class="full" id="creditRow" style="display:none">
+          <label>บัตรเครดิต?</label>
+          <select id="creditToggle"><option value="">ไม่ใช่บัตรเครดิต</option><option value="credit">ใช้บัตรเครดิต</option></select>
+        </div>
+        <div class="full"><label>หมายเหตุ (ถ้ามี)</label><input type="text" id="note" placeholder="ไม่บังคับ..."/></div>
+      </div>
+      <button class="btn-add" onclick="addToQueue()">+ เพิ่มในคิว</button>
+    </div>
+
+    <div class="queue-title">คิวรอส่ง</div>
+    <div id="queueList"><div class="empty-queue">ยังไม่มีรายการ</div></div>
+    <button class="btn-submit" id="submitBtn" onclick="submitToSheets()" disabled><span>📤</span> ส่งทั้งหมดไป Google Sheets</button>
+    <p class="note">Claude จะเพิ่มรายการทั้งหมดให้อัตโนมัติ</p>
+  </div>
+
+  <!-- ══════════ PORTFOLIO TAB ══════════ -->
+  <div class="tab-panel" id="tab-portfolio">
+
+    <!-- Rate bar -->
+    <div class="rate-bar">
+      <div class="rate-item">
+        <div class="rate-label">USD/THB (TradingView)</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="rate-val" id="rateDisplay">—</div>
+          <div class="rate-live" id="rateLive" style="display:none"><div class="live-dot"></div><span class="live-label">Live</span></div>
+        </div>
+      </div>
+      <div class="rate-sep"></div>
+      <div class="rate-item">
+        <div class="rate-label">ปรับเอง (fallback)</div>
+        <div class="rate-input-wrap">
+          <input type="number" class="rate-input" id="manualRate" value="33" step="0.01" oninput="onRateChange()"/>
+          <span style="color:var(--muted);font-size:13px">THB</span>
+        </div>
+      </div>
+      <div class="rate-sep"></div>
+      <div class="rate-item">
+        <div class="rate-label">อัตราที่ใช้คำนวณ</div>
+        <div class="rate-val green" id="activeRate">—</div>
+      </div>
+      <div style="margin-left:auto">
+        <button class="btn-refresh" id="refreshBtn" onclick="fetchAllPrices()">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11.5 2A6 6 0 1 0 12 6.5"/><polyline points="12,0 12,3.5 8.5,3.5"/></svg>
+          อัปเดตราคา
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="port-summary">
+      <div class="port-stat">
+        <div class="port-stat-label">ต้นทุนรวม</div>
+        <div class="port-stat-val" id="sumCostUsd">—</div>
+        <div class="port-stat-sub" id="sumCostThb">—</div>
+      </div>
+      <div class="port-stat">
+        <div class="port-stat-label">มูลค่าปัจจุบัน</div>
+        <div class="port-stat-val" id="sumValUsd">—</div>
+        <div class="port-stat-sub" id="sumValThb">—</div>
+      </div>
+      <div class="port-stat">
+        <div class="port-stat-label">กำไร/ขาดทุน (USD)</div>
+        <div class="port-stat-val" id="sumPnlUsd">—</div>
+        <div class="port-stat-sub" id="sumPnlPct">—</div>
+      </div>
+      <div class="port-stat">
+        <div class="port-stat-label">กำไร/ขาดทุน (THB)</div>
+        <div class="port-stat-val" id="sumPnlThb">—</div>
+        <div class="port-stat-sub" id="sumPnlThbPct">—</div>
+      </div>
+    </div>
+
+    <!-- Holdings table -->
+    <div class="table-wrap">
+      <table class="stock-table">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Exchange</th>
+            <th>Sector</th>
+            <th class="right">Units</th>
+            <th class="right">Cost/Share (USD)</th>
+            <th class="right">Capital (USD)</th>
+            <th class="right">ราคาปัจจุบัน</th>
+            <th class="right">มูลค่า (USD)</th>
+            <th class="right">P&L (USD)</th>
+            <th class="right">%Change</th>
+            <th class="center"></th>
+          </tr>
+        </thead>
+        <tbody id="stockBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Add new stock -->
+    <div class="card">
+      <div class="card-title">➕ เพิ่มหุ้นใหม่</div>
+      <div class="add-stock-grid">
+        <div>
+          <label>Ticker</label>
+          <input type="text" id="newTicker" placeholder="เช่น AAPL" style="text-transform:uppercase"/>
+        </div>
+        <div>
+          <label>จำนวนหุ้น (Units)</label>
+          <input type="number" id="newUnits" placeholder="1" step="0.001" min="0"/>
+        </div>
+        <div>
+          <label>ต้นทุน/หุ้น (USD)</label>
+          <input type="number" id="newCostPerShare" placeholder="0.00" step="0.01" min="0"/>
+        </div>
+        <div>
+          <label>ราคาปัจจุบัน (USD)</label>
+          <input type="number" id="newCurrentPrice" placeholder="Auto จาก TV" step="0.01" min="0"/>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn-add" onclick="addStock()" style="margin-top:0">+ เพิ่มหุ้น</button>
+      </div>
+    </div>
+
+    <!-- Port queue -->
+    <div id="portQueueWrap" style="display:none" class="port-queue-wrap">
+      <div class="queue-title">คิวอัปเดตพอร์ต</div>
+      <div id="portQueueList"></div>
+      <button class="btn-submit" id="portSubmitBtn" onclick="submitPortfolio()"><span>📤</span> ส่งอัปเดตพอร์ตไป Google Sheets</button>
+      <p class="note">Claude จะอัปเดตราคา/เพิ่มหุ้นใหม่ใน Sheet ให้อัตโนมัติ</p>
+    </div>
+
+  </div><!-- /tab-portfolio -->
+  <!-- ══════════ TRANSACTIONS TAB ══════════ -->
+  <div class="tab-panel" id="tab-transactions">
+
+    <!-- Add new transaction -->
+    <div class="card">
+      <div class="card-title">➕ บันทึกการซื้อหุ้นใหม่</div>
+      <div class="add-stock-grid" style="grid-template-columns:1fr 1fr 1fr 1fr">
+        <div>
+          <label>วันที่ซื้อ</label>
+          <input type="date" id="txDate"/>
+        </div>
+        <div>
+          <label>Ticker</label>
+          <input type="text" id="txTicker" placeholder="เช่น NVDA" style="text-transform:uppercase"/>
+        </div>
+        <div>
+          <label>Exchange</label>
+          <select id="txExchange">
+            <option value="NASDAQ">NASDAQ</option>
+            <option value="NYSE">NYSE</option>
+            <option value="CASH">CASH</option>
+          </select>
+        </div>
+        <div>
+          <label>Sector</label>
+          <select id="txSector">
+            <option value="Technology">Technology</option>
+            <option value="Finance">Finance</option>
+            <option value="Healthcare">Healthcare</option>
+            <option value="ETF">ETF</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Automotive">Automotive</option>
+            <option value="Cash/FX">Cash/FX</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label>จำนวนหุ้น (Units)</label>
+          <input type="number" id="txUnits" placeholder="0.000000" step="0.000001" min="0"/>
+        </div>
+        <div>
+          <label>ราคา/หุ้น (USD)</label>
+          <input type="number" id="txPrice" placeholder="0.00" step="0.0001" min="0"/>
+        </div>
+        <div>
+          <label>Total (USD)</label>
+          <input type="number" id="txTotal" placeholder="คำนวณอัตโนมัติ" readonly
+            style="color:var(--accent2);border-color:rgba(56,226,176,0.3)"/>
+        </div>
+        <div>
+          <label>หมายเหตุ</label>
+          <input type="text" id="txNote" placeholder="ไม่บังคับ"/>
+        </div>
+      </div>
+      <button class="btn-add" onclick="addTxToQueue()" style="margin-top:14px">+ เพิ่มในคิว</button>
+    </div>
+
+    <!-- TX Queue -->
+    <div id="txQueueWrap" style="display:none">
+      <div class="queue-title">คิวรอส่ง</div>
+      <div id="txQueueList"></div>
+      <button class="btn-submit" id="txSubmitBtn" onclick="submitTransactions()">
+        <span>📤</span> บันทึกลง Google Sheet
+      </button>
+      <p class="note">จะบันทึกลง Sheet Transactions และอัปเดต PORT อัตโนมัติ</p>
+    </div>
+
+    <!-- Transaction history -->
+    <div class="card" style="padding:0;overflow:hidden;margin-top:14px">
+      <div style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between">
+        <div class="card-title" style="margin:0">🧾 ประวัติการซื้อทั้งหมด</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" id="txFilterTicker" placeholder="ค้นหา Ticker..."
+            style="width:140px;padding:6px 10px;font-size:13px"
+            oninput="filterTxHistory(this.value)"/>
+          <button class="btn-refresh" onclick="loadTxHistory()">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11.5 2A6 6 0 1 0 12 6.5"/><polyline points="12,0 12,3.5 8.5,3.5"/></svg>
+            โหลด
+          </button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="stock-table" id="txHistoryTable">
+          <thead>
+            <tr>
+              <th>วันที่</th>
+              <th>Ticker</th>
+              <th>Exchange</th>
+              <th>Sector</th>
+              <th class="right">Units</th>
+              <th class="right">Price/Share (USD)</th>
+              <th class="right">Total (USD)</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody id="txHistoryBody">
+            <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">กด "โหลด" เพื่อดูประวัติ</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /tab-transactions -->
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════
+   SHARED
+══════════════════════════════════════════ */
+
+const API_URL = 'https://script.google.com/macros/s/AKfycbw8aLOEBA58VRYKBYQbqkiTbzxQVNXRDT1TM_W2AR08itChk43wD-QAC3l3B6W7DRls/exec';
+
+// ส่งผ่าน GET request — ไม่ติด CORS, Apps Script อ่านได้จาก e.parameter
+async function callAPI(payload) {
+  // map action name to GET action
+  const actionMap = {
+    'addLedger':       'addLedgerGet',
+    'addTransaction':  'addTransactionGet',
+    'updatePortfolio': 'updatePortfolioGet',
+  };
+  const getAction = actionMap[payload.action] || payload.action;
+  const data = encodeURIComponent(JSON.stringify(payload));
+  const url  = `${API_URL}?action=${getAction}&data=${data}`;
+  const res  = await fetch(url, { method: 'GET' });
+  return await res.json();
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  btn.classList.add('active');
+  if (tab === 'portfolio') initPortfolio();
+  if (tab === 'transactions') loadTransactions();
+}
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.className = `toast ${type}`, 2800);
+}
+
+/* ══════════════════════════════════════════
+   LEDGER
+══════════════════════════════════════════ */
+let txMode = 'expense', selectedAccount = 'กรุงเทพ', queue = [];
+const today = new Date();
+document.getElementById('date').value = today.toISOString().slice(0,10);
+setMode('expense');
+
+const CAT_EMOJI = { 'อาหาร':'🍜','ค่าเดินทาง':'🚗','ซื้อของ':'🛍️','บันเทิง':'🎮','ผ่อนรถ':'🚘','ลงทุน':'📈','รายได้':'💵','โอนเงิน':'🔄','ถอนเงิน':'🏧','อื่นๆ':'📌' };
+
+function setMode(m) {
+  txMode = m;
+  document.querySelectorAll('.type-btn').forEach(b => b.className='type-btn');
+  const btns = document.querySelectorAll('.type-btn');
+  if(m==='expense') btns[0].classList.add('active-expense');
+  if(m==='income')  btns[1].classList.add('active-income');
+  if(m==='transfer')btns[2].classList.add('active-transfer');
+  document.getElementById('amount').className = m==='income'?'income':m==='transfer'?'':'expense';
+  document.getElementById('creditRow').style.display = m==='expense'?'block':'none';
+  const cat = document.getElementById('category');
+  if(m==='income') cat.value='รายได้';
+  if(m==='transfer') cat.value='โอนเงิน';
+}
+function selectAccount(el, acc) {
+  document.querySelectorAll('#accountChips .chip').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected'); selectedAccount=acc;
+}
+function addToQueue() {
+  const date=document.getElementById('date').value, desc=document.getElementById('description').value.trim();
+  const category=document.getElementById('category').value, amount=parseFloat(document.getElementById('amount').value);
+  const note=document.getElementById('note').value.trim(), credit=document.getElementById('creditToggle').value;
+  if(!date){showToast('❌ กรุณาเลือกวันที่','error');return;}
+  if(!desc){showToast('❌ กรุณากรอกชื่อรายการ','error');return;}
+  if(!amount||amount<=0){showToast('❌ กรุณากรอกจำนวนเงิน','error');return;}
+  const [y,mo,d]=date.split('-');
+  queue.push({date:`${parseInt(d)}/${parseInt(mo)}/${y}`,desc,category,amount,account:selectedAccount,mode:txMode,credit,note});
+  renderQueue();
+  document.getElementById('description').value='';
+  document.getElementById('amount').value='';
+  document.getElementById('note').value='';
+  showToast(`✅ เพิ่ม "${desc}" แล้ว`);
+}
+function renderQueue() {
+  const list=document.getElementById('queueList');
+  document.getElementById('queueCount').textContent=`${queue.length} รายการรอส่ง`;
+  document.getElementById('submitBtn').disabled=queue.length===0;
+  if(!queue.length){list.innerHTML='<div class="empty-queue">ยังไม่มีรายการ</div>';return;}
+  list.innerHTML=queue.map((item,i)=>{
+    const sign=item.mode==='income'?'+':item.mode==='transfer'?'±':'-';
+    return `<div class="queue-item">
+      <div class="queue-icon ${item.mode}">${CAT_EMOJI[item.category]||'📌'}</div>
+      <div class="queue-info">
+        <div class="queue-name">${item.desc}</div>
+        <div class="queue-meta">${item.date} · ${item.category} · ${item.account}${item.credit?' · credit':''}${item.note?' · '+item.note:''}</div>
+      </div>
+      <div class="queue-amount ${item.mode}">${sign}฿${item.amount.toLocaleString('th-TH',{minimumFractionDigits:2})}</div>
+      <button class="queue-del" onclick="removeQ(${i})">✕</button>
+    </div>`;
+  }).join('');
+}
+function removeQ(i){queue.splice(i,1);renderQueue();}
+async function submitToSheets() {
+  if(!queue.length) return;
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span>⏳</span> กำลังส่ง...';
+  try {
+    const payload = { action: 'addLedger', rows: queue };
+    const res = await callAPI(payload);
+    if (res.success) {
+      showToast(`✅ ${res.message}`, 'success');
+      queue = [];
+      renderQueue();
+    } else {
+      showToast('❌ ' + res.message, 'error');
+    }
+  } catch(err) {
+    showToast('❌ เชื่อมต่อไม่ได้: ' + err.message, 'error');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<span>📤</span> ส่งทั้งหมดไป Google Sheets';
+}
+
+/* ══════════════════════════════════════════
+   PORTFOLIO
+══════════════════════════════════════════ */
+
+/* Stock data — units + costPerShare from your sheet */
+let stocks = [
+  { ticker:'FCD',   exchange:'CASH',   sector:'Cash/FX',       units:1,          costPerShare:1.62,    price:null },
+  { ticker:'USD',   exchange:'CASH',   sector:'Cash/FX',       units:1,          costPerShare:16.93,   price:null },
+  { ticker:'NVDA',  exchange:'NASDAQ', sector:'Technology',     units:0.6310287,  costPerShare:178.5493,price:null },
+  { ticker:'VOO',   exchange:'NYSE',   sector:'ETF',            units:0.3959877,  costPerShare:630.3226,price:null },
+  { ticker:'AAPL',  exchange:'NASDAQ', sector:'Technology',     units:0.7923339,  costPerShare:252.015, price:null },
+  { ticker:'INTC',  exchange:'NASDAQ', sector:'Technology',     units:0.4591902,  costPerShare:108.7131,price:null },
+  { ticker:'SNDK',  exchange:'NASDAQ', sector:'Technology',     units:1,          costPerShare:25.00,   price:null },
+  { ticker:'BRK.B', exchange:'NYSE',   sector:'Finance',        units:0.2111923,  costPerShare:472.7446,price:null },
+  { ticker:'MSFT',  exchange:'NASDAQ', sector:'Technology',     units:0.4985867,  costPerShare:400.4921,price:null },
+  { ticker:'AVGO',  exchange:'NASDAQ', sector:'Technology',     units:0.4424358,  costPerShare:350.2378,price:null },
+  { ticker:'NFLX',  exchange:'NASDAQ', sector:'Entertainment',  units:2.2077859,  costPerShare:79.1925, price:null },
+  { ticker:'AMZN',  exchange:'NASDAQ', sector:'Technology',     units:0.2647309,  costPerShare:207.8248,price:null },
+  { ticker:'AMD',   exchange:'NASDAQ', sector:'Technology',     units:0.1951917,  costPerShare:197.9783,price:null },
+  { ticker:'UBER',  exchange:'NYSE',   sector:'Technology',     units:1.7198016,  costPerShare:72.5665, price:null },
+  { ticker:'TSLA',  exchange:'NASDAQ', sector:'Automotive',     units:0.129315,   costPerShare:386.3435,price:null },
+  { ticker:'HIMS',  exchange:'NYSE',   sector:'Healthcare',     units:1.5219512,  costPerShare:16.4,    price:null },
+  { ticker:'V',     exchange:'NYSE',   sector:'Finance',        units:0.1626795,  costPerShare:306.861, price:null },
+  { ticker:'META',  exchange:'NASDAQ', sector:'Technology',     units:0.0850435,  costPerShare:586.994, price:null },
+];
+
+let usdThbRate = null;
+let portQueue  = [];
+let portfolioInited = false;
+
+async function initPortfolio() {
+  if (portfolioInited) return;
+  portfolioInited = true;
+
+  // แสดง loading
+  document.getElementById('stockBody').innerHTML =
+    '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">⏳ กำลังโหลดข้อมูลจาก Google Sheet...</td></tr>';
+
+  // โหลดข้อมูลพอร์ตจาก Sheet PORT ก่อน
+  try {
+    const res = await fetch(API_URL + '?action=getPortfolio');
+    const json = await res.json();
+    if (json.success && json.portfolio && json.portfolio.length > 0) {
+      // อัปเดต stocks array จาก Sheet PORT
+      stocks = json.portfolio.map(s => ({
+        ticker:       s.ticker,
+        exchange:     s.exchange     || '',
+        sector:       s.sector       || '',
+        units:        s.units        || 0,
+        costPerShare: s.costPerShare || 0,
+        price:        s.price        || null,
+        priceStatus:  s.price ? 'ok' : undefined,
+      }));
+      showToast('✅ โหลดข้อมูลพอร์ตจาก Sheet แล้ว');
+    }
+  } catch(e) {
+    showToast('⚠️ ใช้ข้อมูลพอร์ตจาก local แทน', 'info');
+  }
+
+  renderStocksTable();
+  fetchAllPrices();
+}
+
+/* ── TradingView price fetch via public scanner API ── */
+// ดึงราคาหุ้นและ USD/THB ผ่าน Apps Script (ไม่ติด CORS)
+async function fetchAllPricesFromAPI(tickers) {
+  const t = tickers.join(',');
+  const url = API_URL + '?action=getPrices&tickers=' + encodeURIComponent(t);
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const json = await res.json();
+  return json.prices || {};
+}
+
+async function fetchUsdThbFromAPI() {
+  const url = API_URL + '?action=getRate';
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  const json = await res.json();
+  return json.rate;
+}
+
+async function fetchAllPrices() {
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11.5 2A6 6 0 1 0 12 6.5"/><polyline points="12,0 12,3.5 8.5,3.5"/></svg> กำลังโหลด...`;
+
+  // ดึง USD/THB ผ่าน Apps Script
+  try {
+    const rate = await fetchUsdThbFromAPI();
+    if (rate) {
+      usdThbRate = rate;
+      document.getElementById('rateDisplay').textContent = rate.toFixed(4);
+      document.getElementById('rateLive').style.display = 'flex';
+      document.getElementById('activeRate').textContent = rate.toFixed(4) + ' THB';
+    }
+  } catch(e) {
+    usdThbRate = null;
+    document.getElementById('rateDisplay').textContent = 'ดึงไม่ได้';
+    document.getElementById('rateLive').style.display = 'none';
+    document.getElementById('activeRate').textContent = getActiveRate().toFixed(4) + ' THB (manual)';
+  }
+
+  // ดึงราคาหุ้นทั้งหมดในครั้งเดียวผ่าน Apps Script
+  try {
+    const tradeable = stocks.filter(s => s.ticker !== 'FCD' && s.ticker !== 'USD');
+    const tickers = tradeable.map(s => s.ticker);
+    const prices = await fetchAllPricesFromAPI(tickers);
+
+    stocks.forEach((s, i) => {
+      if (s.ticker === 'FCD' || s.ticker === 'USD') return;
+      const p = prices[s.ticker];
+      if (p != null) {
+        stocks[i].price = p;
+        stocks[i].priceStatus = 'ok';
+      } else {
+        stocks[i].priceStatus = 'err';
+      }
+    });
+  } catch(e) {
+    stocks.forEach((s, i) => {
+      if (s.ticker !== 'FCD' && s.ticker !== 'USD') stocks[i].priceStatus = 'err';
+    });
+    showToast('❌ ดึงราคาไม่ได้: ' + e.message, 'error');
+  }
+
+  renderStocksTable();
+  btn.classList.remove('spinning');
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11.5 2A6 6 0 1 0 12 6.5"/><polyline points="12,0 12,3.5 8.5,3.5"/></svg> อัปเดตราคา`;
+  showToast('✅ อัปเดตราคาแล้ว');
+}
+
+function getActiveRate() {
+  return usdThbRate ?? parseFloat(document.getElementById('manualRate').value) ?? 33;
+}
+
+function onRateChange() {
+  if (!usdThbRate) {
+    const r = parseFloat(document.getElementById('manualRate').value) || 33;
+    document.getElementById('activeRate').textContent = r.toFixed(4) + ' THB (manual)';
+  }
+  recalcSummary();
+}
+
+function renderStocksTable() {
+  const tbody = document.getElementById('stockBody');
+  tbody.innerHTML = stocks.map((s, i) => {
+    const capital    = s.units * s.costPerShare;
+    const curVal     = s.price != null ? s.units * s.price : null;
+    const pnlUsd     = curVal != null ? curVal - capital : null;
+    const pnlPct     = capital > 0 && pnlUsd != null ? (pnlUsd / capital * 100) : null;
+    const pnlClass   = pnlUsd == null ? 'zero' : pnlUsd > 0 ? 'pos' : pnlUsd < 0 ? 'neg' : 'zero';
+    const pnlStr     = pnlUsd != null
+      ? `${pnlUsd>=0?'+':''}$${Math.abs(pnlUsd).toFixed(2)}`
+      : '—';
+    const pnlPctStr  = pnlPct != null
+      ? `${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%`
+      : '—';
+    const priceStr   = s.price != null ? `$${s.price.toFixed(2)}` : '—';
+    const statusHtml = s.priceStatus === 'ok'
+      ? `<span class="price-status ok">Live</span>`
+      : s.priceStatus === 'err'
+      ? `<span class="price-status err">ไม่ได้</span>`
+      : `<span class="price-status loading">...</span>`;
+    const valStr = curVal != null ? `$${curVal.toFixed(2)}` : '—';
+
+    const exchangeBadge = s.exchange === 'CASH'
+      ? `<span style="font-size:11px;color:var(--warn)">CASH</span>`
+      : `<span style="font-size:11px;color:var(--muted)">${s.exchange||''}</span>`;
+    const sectorBadge = `<span style="font-size:11px;color:var(--muted)">${s.sector||''}</span>`;
+
+    return `<tr>
+      <td><span class="ticker-badge">${s.ticker}</span></td>
+      <td>${exchangeBadge}</td>
+      <td>${sectorBadge}</td>
+      <td class="right">
+        <input class="num-input" type="number" step="0.000001" min="0" value="${s.units}"
+          onchange="updateUnits(${i},this.value)" />
+      </td>
+      <td class="right">
+        <input class="num-input" type="number" step="0.01" min="0" value="${s.costPerShare.toFixed(4)}"
+          onchange="updateCost(${i},this.value)" />
+      </td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px">$${capital.toFixed(2)}</td>
+      <td class="right">
+        <div class="price-cell">
+          <span class="price-live">${priceStr}</span>
+          ${statusHtml}
+        </div>
+      </td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px">${valStr}</td>
+      <td class="right"><span class="pnl ${pnlClass}">${pnlStr}</span></td>
+      <td class="right"><span class="pnl ${pnlClass}">${pnlPctStr}</span></td>
+      <td class="center"><button class="btn-sm danger" onclick="removeStock(${i})">ลบ</button></td>
+    </tr>`;
+  }).join('');
+  recalcSummary();
+}
+
+function updateUnits(i, val) {
+  const v = parseFloat(val);
+  if (isNaN(v) || v < 0) return;
+  stocks[i].units = v;
+  queuePortUpdate(stocks[i].ticker, 'update');
+  renderStocksTable();
+}
+function updateCost(i, val) {
+  const v = parseFloat(val);
+  if (isNaN(v) || v < 0) return;
+  stocks[i].costPerShare = v;
+  queuePortUpdate(stocks[i].ticker, 'update');
+  renderStocksTable();
+}
+
+function recalcSummary() {
+  const rate = getActiveRate();
+  let totalCost = 0, totalVal = 0, hasVal = false;
+  stocks.forEach(s => {
+    const cap = s.units * s.costPerShare;
+    totalCost += cap;
+    if (s.price != null) { totalVal += s.units * s.price; hasVal = true; }
+    else { totalVal += cap; }
+  });
+  const pnlUsd = totalVal - totalCost;
+  const pnlPct = totalCost > 0 ? pnlUsd / totalCost * 100 : 0;
+
+  const fmt = (v) => '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const fmtThb = (v) => '฿' + Math.abs(v * rate).toLocaleString('th-TH', {minimumFractionDigits:2});
+
+  document.getElementById('sumCostUsd').textContent = fmt(totalCost);
+  document.getElementById('sumCostThb').textContent = fmtThb(totalCost);
+  document.getElementById('sumValUsd').textContent  = fmt(totalVal);
+  document.getElementById('sumValThb').textContent  = fmtThb(totalVal);
+
+  const pnlEl = document.getElementById('sumPnlUsd');
+  pnlEl.textContent = (pnlUsd>=0?'+':'-') + fmt(pnlUsd);
+  pnlEl.className = 'port-stat-val ' + (pnlUsd>0?'green':pnlUsd<0?'red':'');
+  document.getElementById('sumPnlPct').textContent = (pnlPct>=0?'+':'')+pnlPct.toFixed(2)+'%';
+
+  const pnlThbEl = document.getElementById('sumPnlThb');
+  pnlThbEl.textContent = (pnlUsd>=0?'+':'-') + fmtThb(pnlUsd);
+  pnlThbEl.className = 'port-stat-val ' + (pnlUsd>0?'green':pnlUsd<0?'red':'');
+  document.getElementById('sumPnlThbPct').textContent = 'rate: ' + rate.toFixed(2);
+}
+
+function removeStock(i) {
+  if (!confirm(`ลบ ${stocks[i].ticker} ออกจากพอร์ต?`)) return;
+  const t = stocks[i].ticker;
+  stocks.splice(i, 1);
+  portQueue = portQueue.filter(q => q.ticker !== t);
+  renderStocksTable(); renderPortQueue();
+  showToast(`🗑️ ลบ ${t} แล้ว`);
+}
+
+function addStock() {
+  const ticker = document.getElementById('newTicker').value.trim().toUpperCase();
+  const units  = parseFloat(document.getElementById('newUnits').value);
+  const cost   = parseFloat(document.getElementById('newCostPerShare').value);
+  const price  = parseFloat(document.getElementById('newCurrentPrice').value) || null;
+  if (!ticker)       { showToast('❌ กรุณากรอก Ticker','error'); return; }
+  if (!units||units<=0){ showToast('❌ กรุณากรอกจำนวนหุ้น','error'); return; }
+  if (!cost||cost<=0){ showToast('❌ กรุณากรอกต้นทุน/หุ้น','error'); return; }
+  if (stocks.find(s=>s.ticker===ticker)){ showToast(`❌ ${ticker} มีอยู่แล้ว`,'error'); return; }
+  stocks.push({ ticker, units, costPerShare:cost, price, priceStatus: price?'ok':undefined });
+  portQueue.push({ type:'add', ticker, units, costPerShare:cost, price });
+  renderStocksTable(); renderPortQueue();
+  document.getElementById('newTicker').value='';
+  document.getElementById('newUnits').value='';
+  document.getElementById('newCostPerShare').value='';
+  document.getElementById('newCurrentPrice').value='';
+  showToast(`✅ เพิ่ม ${ticker} แล้ว`);
+}
+
+function queuePortUpdate(ticker, type) {
+  portQueue = portQueue.filter(q => !(q.ticker===ticker && q.type===type));
+  const s = stocks.find(x=>x.ticker===ticker);
+  if (s) portQueue.push({ type, ticker, units:s.units, costPerShare:s.costPerShare, price:s.price });
+  renderPortQueue();
+}
+
+function renderPortQueue() {
+  const wrap = document.getElementById('portQueueWrap');
+  const list = document.getElementById('portQueueList');
+  if (!portQueue.length) { wrap.style.display='none'; return; }
+  wrap.style.display='block';
+  list.innerHTML = portQueue.map((item,i) => {
+    const label = item.type==='add'
+      ? `➕ ${item.ticker}: ${item.units} หุ้น @ $${item.costPerShare}`
+      : `✏️ อัปเดต ${item.ticker}: ${item.units} หุ้น, ต้นทุน $${item.costPerShare}`;
+    return `<div class="queue-item">
+      <div class="queue-icon stock">📊</div>
+      <div class="queue-info">
+        <div class="queue-name">${label}</div>
+        <div class="queue-meta">${item.type==='add'?'เพิ่มหุ้นใหม่':'อัปเดตข้อมูล'}${item.price?' · ราคาล่าสุด $'+item.price.toFixed(2):''}</div>
+      </div>
+      <div class="queue-amount stock">${item.ticker}</div>
+      <button class="queue-del" onclick="removePortQ(${i})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function removePortQ(i){ portQueue.splice(i,1); renderPortQueue(); }
+
+async function submitPortfolio() {
+  if(!portQueue.length) return;
+  const btn = document.getElementById('portSubmitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span>⏳</span> กำลังส่ง...';
+  try {
+    const rate = getActiveRate();
+    const adds = portQueue.filter(q => q.type === 'add');
+    const updates = portQueue.filter(q => q.type === 'update');
+    const payload = { action: 'updatePortfolio', rate: rate.toFixed(4), adds, updates };
+    const res = await callAPI(payload);
+    if (res.success) {
+      showToast(`✅ ${res.message}`, 'success');
+      portQueue = [];
+      renderPortQueue();
+    } else {
+      showToast('❌ ' + res.message, 'error');
+    }
+  } catch(err) {
+    showToast('❌ เชื่อมต่อไม่ได้: ' + err.message, 'error');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<span>📤</span> ส่งอัปเดตพอร์ตไป Google Sheets';
+}
+
+/* ══════════════════════════════════════════
+   TRANSACTIONS
+══════════════════════════════════════════ */
+let txQueue = [];
+let txHistory = [];
+
+// Set today's date for transaction form
+document.getElementById('txDate').value = new Date().toISOString().slice(0,10);
+
+// Auto-calculate total
+document.getElementById('txUnits').addEventListener('input', calcTxTotal);
+document.getElementById('txPrice').addEventListener('input', calcTxTotal);
+
+function calcTxTotal() {
+  const units = parseFloat(document.getElementById('txUnits').value) || 0;
+  const price = parseFloat(document.getElementById('txPrice').value) || 0;
+  document.getElementById('txTotal').value = (units * price).toFixed(5);
+}
+
+function addTxToQueue() {
+  const dateVal  = document.getElementById('txDate').value;
+  const ticker   = document.getElementById('txTicker').value.trim().toUpperCase();
+  const exchange = document.getElementById('txExchange').value;
+  const sector   = document.getElementById('txSector').value;
+  const units    = parseFloat(document.getElementById('txUnits').value);
+  const price    = parseFloat(document.getElementById('txPrice').value);
+  const note     = document.getElementById('txNote').value.trim();
+
+  if (!dateVal) { showToast('❌ กรุณาเลือกวันที่', 'error'); return; }
+  if (!ticker)  { showToast('❌ กรุณากรอก Ticker', 'error'); return; }
+  if (!units || units <= 0) { showToast('❌ กรุณากรอกจำนวนหุ้น', 'error'); return; }
+  if (!price || price <= 0) { showToast('❌ กรุณากรอกราคา/หุ้น', 'error'); return; }
+
+  const [y, m, d] = dateVal.split('-');
+  const displayDate = `${parseInt(d)}/${parseInt(m)}/${y}`;
+  const total = units * price;
+
+  txQueue.push({ date: displayDate, ticker, exchange, sector, units, pricePerShare: price, total, note });
+  renderTxQueue();
+
+  // Reset form (keep date, exchange, sector)
+  document.getElementById('txTicker').value = '';
+  document.getElementById('txUnits').value  = '';
+  document.getElementById('txPrice').value  = '';
+  document.getElementById('txTotal').value  = '';
+  document.getElementById('txNote').value   = '';
+  showToast(`✅ เพิ่ม ${ticker} ในคิวแล้ว`);
+}
+
+function renderTxQueue() {
+  const wrap = document.getElementById('txQueueWrap');
+  const list = document.getElementById('txQueueList');
+  if (!txQueue.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+
+  list.innerHTML = txQueue.map((tx, i) => `
+    <div class="queue-item">
+      <div class="queue-icon stock">📊</div>
+      <div class="queue-info">
+        <div class="queue-name">${tx.ticker} — ${tx.units} หุ้น @ $${tx.pricePerShare.toFixed(4)}</div>
+        <div class="queue-meta">${tx.date} · ${tx.exchange} · ${tx.sector}${tx.note ? ' · ' + tx.note : ''}</div>
+      </div>
+      <div class="queue-amount stock">$${tx.total.toFixed(2)}</div>
+      <button class="queue-del" onclick="removeTxQ(${i})">✕</button>
+    </div>`).join('');
+}
+
+function removeTxQ(i) { txQueue.splice(i, 1); renderTxQueue(); }
+
+async function submitTransactions() {
+  if (!txQueue.length) return;
+  const btn = document.getElementById('txSubmitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span>⏳</span> กำลังบันทึก...';
+
+  let successCount = 0;
+  for (const tx of txQueue) {
+    try {
+      const form = new FormData();
+      form.append('data', JSON.stringify({ action: 'addTransaction', tx }));
+      await fetch(API_URL, { method: 'POST', mode: 'no-cors', body: form });
+      successCount++;
+    } catch(e) {}
+    await new Promise(r => setTimeout(r, 500)); // หน่วง 500ms ระหว่างแต่ละ tx
+  }
+
+  showToast(`✅ บันทึก ${successCount} รายการแล้ว`);
+  txQueue = [];
+  renderTxQueue();
+  btn.disabled = false;
+  btn.innerHTML = '<span>📤</span> บันทึกลง Google Sheet';
+  // โหลดประวัติใหม่
+  loadTxHistory();
+}
+
+async function loadTxHistory() {
+  const tbody = document.getElementById('txHistoryBody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:16px">⏳ กำลังโหลด...</td></tr>';
+  try {
+    const res  = await fetch(API_URL + '?action=getTransactions');
+    const json = await res.json();
+    txHistory  = json.transactions || [];
+    renderTxHistory(txHistory);
+    showToast(`✅ โหลด ${txHistory.length} รายการแล้ว`);
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger);padding:16px">❌ โหลดไม่ได้</td></tr>';
+  }
+}
+
+function renderTxHistory(txs) {
+  const tbody = document.getElementById('txHistoryBody');
+  if (!txs.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:16px">ไม่มีข้อมูล</td></tr>';
+    return;
+  }
+  // เรียงตาม date ล่าสุดก่อน
+  const sorted = [...txs].sort((a, b) => {
+    const da = a.date.split('/').reverse().join('-');
+    const db = b.date.split('/').reverse().join('-');
+    return db.localeCompare(da);
+  });
+  tbody.innerHTML = sorted.map(tx => `
+    <tr>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:12px">${tx.date}</td>
+      <td><span class="ticker-badge">${tx.ticker}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${tx.exchange}</td>
+      <td style="font-size:12px;color:var(--muted)">${tx.sector}</td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px">${tx.units.toFixed(6)}</td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px">$${tx.pricePerShare.toFixed(4)}</td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent2)">$${tx.total.toFixed(2)}</td>
+      <td style="font-size:12px;color:var(--muted)">${tx.note || ''}</td>
+    </tr>`).join('');
+}
+
+function filterTxHistory(q) {
+  if (!q) { renderTxHistory(txHistory); return; }
+  const filtered = txHistory.filter(tx => tx.ticker.toUpperCase().includes(q.toUpperCase()));
+  renderTxHistory(filtered);
+}
+
+
+/* ══════════ TRANSACTIONS ══════════ */
+let allTransactions = [];
+
+// Set today's date for tx form
+document.getElementById('tx-date').value = today.toISOString().slice(0,10);
+
+// Auto-calculate total cost
+['tx-units','tx-price'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    const units = parseFloat(document.getElementById('tx-units').value) || 0;
+    const price = parseFloat(document.getElementById('tx-price').value) || 0;
+    document.getElementById('tx-total').textContent = '$' + (units * price).toLocaleString('en-US',{minimumFractionDigits:2});
+  });
+});
+
+// Auto-fill exchange/sector when ticker matches known stock
+const KNOWN = {
+  'NVDA':{'exchange':'NASDAQ','sector':'Technology'},  'AAPL':{'exchange':'NASDAQ','sector':'Technology'},
+  'MSFT':{'exchange':'NASDAQ','sector':'Technology'},  'AMD': {'exchange':'NASDAQ','sector':'Technology'},
+  'INTC':{'exchange':'NASDAQ','sector':'Technology'},  'SNDK':{'exchange':'NASDAQ','sector':'Technology'},
+  'AVGO':{'exchange':'NASDAQ','sector':'Technology'},  'AMZN':{'exchange':'NASDAQ','sector':'Technology'},
+  'NFLX':{'exchange':'NASDAQ','sector':'Entertainment'},'META':{'exchange':'NASDAQ','sector':'Technology'},
+  'TSLA':{'exchange':'NASDAQ','sector':'Automotive'},
+  'VOO': {'exchange':'NYSE',  'sector':'ETF'},         'BRK.B':{'exchange':'NYSE','sector':'Finance'},
+  'UBER':{'exchange':'NYSE',  'sector':'Technology'},  'HIMS':{'exchange':'NYSE','sector':'Healthcare'},
+  'V':   {'exchange':'NYSE',  'sector':'Finance'},
+};
+document.getElementById('tx-ticker').addEventListener('input', function() {
+  const t = this.value.toUpperCase();
+  if (KNOWN[t]) {
+    document.getElementById('tx-exchange').value = KNOWN[t].exchange;
+    document.getElementById('tx-sector').value   = KNOWN[t].sector;
+  }
+});
+
+async function submitTransaction() {
+  const date     = document.getElementById('tx-date').value;
+  const ticker   = document.getElementById('tx-ticker').value.trim().toUpperCase();
+  const exchange = document.getElementById('tx-exchange').value;
+  const sector   = document.getElementById('tx-sector').value;
+  const units    = parseFloat(document.getElementById('tx-units').value);
+  const price    = parseFloat(document.getElementById('tx-price').value);
+  const note     = document.getElementById('tx-note').value.trim();
+
+  if (!date)           { showToast('❌ กรุณาเลือกวันที่','error'); return; }
+  if (!ticker)         { showToast('❌ กรุณากรอก Ticker','error'); return; }
+  if (!units||units<=0){ showToast('❌ กรุณากรอกจำนวนหุ้น','error'); return; }
+  if (!price||price<=0){ showToast('❌ กรุณากรอกราคา','error'); return; }
+
+  const [y,m,d] = date.split('-');
+  const tx = { date: `${parseInt(d)}/${parseInt(m)}/${y}`, ticker, exchange, sector, units, pricePerShare: price, note };
+
+  const btn = document.querySelector('#tab-transactions .btn-add');
+  btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
+
+  try {
+    const res = await callAPI({ action: 'addTransaction', tx });
+    if (res.success) {
+      showToast(`✅ บันทึก ${ticker} ${units} หุ้น @ $${price} แล้ว`);
+    } else {
+      showToast('❌ ' + (res.message || 'เกิดข้อผิดพลาด'), 'error');
+    }
+
+    // reset form
+    document.getElementById('tx-ticker').value = '';
+    document.getElementById('tx-units').value  = '';
+    document.getElementById('tx-price').value  = '';
+    document.getElementById('tx-note').value   = '';
+    document.getElementById('tx-total').textContent = '$0.00';
+
+    // reload transactions
+    loadTransactions();
+  } catch(e) {
+    showToast('❌ ' + e.message, 'error');
+  }
+  btn.disabled = false; btn.textContent = '📥 บันทึกการซื้อ';
+}
+
+async function loadTransactions() {
+  const tbody = document.getElementById('txBody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px">⏳ กำลังโหลด...</td></tr>';
+  try {
+    const res  = await fetch(API_URL + '?action=getTransactions');
+    const json = await res.json();
+    if (json.success) {
+      allTransactions = json.transactions || [];
+      renderTransactions(allTransactions);
+    }
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger);padding:20px">❌ โหลดไม่ได้: ' + e.message + '</td></tr>';
+  }
+}
+
+function filterTx(val) {
+  const filtered = val ? allTransactions.filter(t => t.ticker.includes(val.toUpperCase())) : allTransactions;
+  renderTransactions(filtered);
+}
+
+function renderTransactions(txs) {
+  const tbody = document.getElementById('txBody');
+  if (!txs.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px">ไม่มีรายการ</td></tr>';
+    return;
+  }
+  tbody.innerHTML = txs.map(t => {
+    const pnlColor = t.ticker === 'FCD' || t.ticker === 'USD' ? 'var(--muted)' : 'var(--warn)';
+    return `<tr>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:12px">${t.date}</td>
+      <td><span class="ticker-badge">${t.ticker}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${t.exchange}</td>
+      <td style="font-size:12px;color:var(--muted)">${t.sector}</td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px">${(t.units||0).toFixed(6)}</td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px">$${(t.pricePerShare||0).toFixed(4)}</td>
+      <td class="right" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:${pnlColor}">$${(t.totalCost||0).toFixed(2)}</td>
+      <td style="font-size:12px;color:var(--muted)">${t.note||''}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Load transactions when tab opens
+const origSwitchTab = switchTab;
+
+</script>
+</body>
+</html>
